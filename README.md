@@ -20,8 +20,14 @@ python3 volc_asr.py https://example.com/audio.mp3
 # 输出到文件
 python3 volc_asr.py audio.mp3 > output.srt
 
-# 批量处理目录下所有 mp3 文件，并将 SRT字幕输出到同目录下同名的 .srt 文件
-for f in 2025/*.m4a; do python3 volc_asr.py "$f" > "${f%.m4a}.srt"; done
+# 批量提交
+python3 -m volc_asr.batch submit 待处理/*.mp3
+
+# 查询结果（完成的自动生成 .srt 文件）
+python3 -m volc_asr.batch query tasks-20260316-143000.json
+
+# 输出纯文本格式
+python3 -m volc_asr.batch submit 待处理/*.mp3 --txt
 ```
 
 参数：
