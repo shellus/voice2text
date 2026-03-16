@@ -118,15 +118,27 @@ def to_srt(utterances):
     return "\n".join(lines)
 
 
+def to_lrc(utterances):
+    lines = []
+    for seg in utterances:
+        start = seg["start_time"] / 1000
+        m = int(start // 60)
+        s = start % 60
+        lines.append(f"[{m:02d}:{s:05.2f}]{seg['text']}")
+    return "\n".join(lines)
+
+
 def format_result(body, fmt="srt"):
-    """按指定格式返回结果字符串。fmt: srt / txt / json"""
+    """按指定格式返回结果字符串。fmt: srt / txt / json / lrc"""
     if fmt == "json":
         return json.dumps(body, ensure_ascii=False, indent=2)
     result = body.get("result", {})
     if fmt == "txt":
         return result.get("text", "")
-    # srt
     utterances = result.get("utterances", [])
+    if fmt == "lrc":
+        return to_lrc(utterances) if utterances else result.get("text", "")
+    # srt
     if utterances:
         return to_srt(utterances)
     return result.get("text", "")

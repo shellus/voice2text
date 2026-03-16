@@ -16,6 +16,7 @@ def main():
     parser.add_argument("--srt", action="store_true", help="输出SRT字幕 (默认)")
     parser.add_argument("--txt", action="store_true", help="输出纯文本")
     parser.add_argument("--json", action="store_true", help="输出原始JSON")
+    parser.add_argument("--lrc", action="store_true", help="输出LRC歌词")
     parser.add_argument("--poll", type=int, default=3, help="轮询间隔秒数 (默认3)")
     args = parser.parse_args()
 
@@ -31,7 +32,7 @@ def main():
         print(f"错误: {e}", file=sys.stderr)
         sys.exit(1)
 
-    fmt = "json" if args.json else "txt" if args.txt else "srt"
+    fmt = "json" if args.json else "txt" if args.txt else "lrc" if args.lrc else "srt"
 
     try:
         request_id = submit_task(audio_url, app_key, access_key, resource_id)

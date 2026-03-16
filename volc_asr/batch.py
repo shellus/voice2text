@@ -20,7 +20,7 @@ def cmd_submit(args):
         print(f"错误: {e}", file=sys.stderr)
         sys.exit(1)
 
-    fmt = "json" if args.json else "txt" if args.txt else "srt"
+    fmt = "json" if args.json else "txt" if args.txt else "lrc" if args.lrc else "srt"
     tasks = []
 
     for filepath in args.files:
@@ -97,7 +97,7 @@ def cmd_query(args):
             task["result"] = body
             # 写入输出文件
             src = Path(task["file"])
-            ext = {"srt": ".srt", "txt": ".txt", "json": ".json"}[fmt]
+            ext = {"srt": ".srt", "txt": ".txt", "json": ".json", "lrc": ".lrc"}[fmt]
             out_path = src.with_suffix(ext)
             out_path.write_text(format_result(body, fmt), encoding="utf-8")
             print(f"  完成: {src.name} → {out_path.name}", file=sys.stderr)
@@ -141,6 +141,7 @@ def main():
     p_submit.add_argument("--srt", action="store_true", help="输出SRT字幕 (默认)")
     p_submit.add_argument("--txt", action="store_true", help="输出纯文本")
     p_submit.add_argument("--json", action="store_true", help="输出原始JSON")
+    p_submit.add_argument("--lrc", action="store_true", help="输出LRC歌词")
 
     # query
     p_query = sub.add_parser("query", help="查询任务状态")
