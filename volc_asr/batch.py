@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -91,6 +92,7 @@ def cmd_query(args):
     for task in pending:
         request_id = task["request_id"]
         code, body = query_result(request_id, app_key, access_key, resource_id)
+        time.sleep(0.5)  # 避免并发超限
 
         if code == "20000000":
             task["status"] = "completed"
