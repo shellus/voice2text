@@ -53,8 +53,10 @@ cp .env.example .env
 | `VOLC_APP_KEY` | 是 | 火山引擎控制台 APP ID |
 | `VOLC_ACCESS_KEY` | 是 | 火山引擎控制台 Access Token |
 | `VOLC_RESOURCE_ID` | 否 | 模型 ID，默认 `volc.seedasr.auc`（模型 2.0） |
-| `FILE_SERVE_PATH` | 否* | nginx 静态文件目录，本地文件时必填 |
-| `FILE_SERVE_URL` | 否* | 对应的公网访问 URL 前缀，本地文件时必填 |
+| `S3_ENDPOINT` | 否* | 对象存储 endpoint，本地文件时必填 |
+| `S3_BUCKET` | 否* | 对象存储 bucket 名称，本地文件时必填 |
+| `S3_ACCESS_KEY` | 否* | 对象存储 Access Key，本地文件时必填 |
+| `S3_SECRET_KEY` | 否* | 对象存储 Secret Key，本地文件时必填 |
 
 可用模型：
 
@@ -63,18 +65,16 @@ cp .env.example .env
 
 ## 本地文件处理
 
-火山引擎 API 要求通过 URL 下载音频，不支持直接上传文件。本工具通过 nginx 静态文件服务解决：
+火山引擎 API 要求通过 URL 下载音频，不支持直接上传文件。本工具通过对象存储解决：
 
-1. 将本地文件复制到 `FILE_SERVE_PATH`（随机文件名）
-2. 拼接 `FILE_SERVE_URL` 生成公网 URL
+1. 将本地文件上传到火山引擎 TOS 对象存储（随机文件名）
+2. 生成公网访问 URL
 3. 提交该 URL 给火山引擎 API
-
-nginx vhost 配置位于 `/data/compose/nginx/vhost/asr.conf`。
 
 ## 依赖
 
 ```bash
-pip install requests python-dotenv
+pip install requests python-dotenv boto3
 ```
 
 ## API 文档

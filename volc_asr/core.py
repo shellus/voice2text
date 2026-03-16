@@ -2,10 +2,10 @@
 
 import json
 import os
-import shutil
 import uuid
 from pathlib import Path
 
+import boto3
 import requests
 from dotenv import load_dotenv
 
@@ -51,15 +51,24 @@ def prepare_audio_url(audio_input):
     if not path.exists():
         raise FileNotFoundError(f"文件不存在: {audio_input}")
 
-    serve_path = os.getenv("FILE_SERVE_PATH")
-    serve_url = os.getenv("FILE_SERVE_URL")
-    if not serve_path or not serve_url:
-        raise ValueError("本地文件需配置 FILE_SERVE_PATH 和 FILE_SERVE_URL")
+    endpoint = os.getenv("S3_ENDPOINT")
+    bucket = os.getenv("S3_BUCKET")
+    access_key = os.getenv("S3_ACCESS_KEY")
+    secret_key = os.getenv("S3_SECRET_KEY")
+    if not all([endpoint, bucket, access_key, secret_key]):
+        raise ValueError("本地文件需配置 S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY")
 
-    filename = f"{uuid.uuid4().hex}{path.suffix}"
-    dest = Path(serve_path) / filename
-    shutil.copy2(path, dest)
-    return f"{serve_url.rstrip('/')}/{filename}"
+    s3 = boto3.client(
+        "s3",
+        endpoint_url=endpoint,
+        aws_access_key_id=access_key,
+        aws_secret_access_key=secret_key,
+        region_name="cn-guangzhou",
+        config=boto3.session.Config(s3={'addressing_style': 'virtual'}),
+    )
+    key = f"{uuid.uuid4().hex}{path.suffix}"
+    s3.upload_file(str(path), bucket, key)
+    return s3.generate_presigned_url("get_object", Params={"Bucket": bucket, "Key": key}, ExpiresIn=86400)
 
 
 def submit_task(audio_url, app_key, access_key, resource_id):
