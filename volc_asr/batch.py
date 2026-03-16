@@ -114,6 +114,29 @@ def cmd_query(args):
     _print_stats(data["tasks"])
 
 
+def cmd_retry(args):
+    """重置失败任务为 pending 状态"""
+    task_path = Path(args.task_file)
+    if not task_path.exists():
+        print(f"错误: 任务文件不存在 {args.task_file}", file=sys.stderr)
+        sys.exit(1)
+
+    data = json.loads(task_path.read_text())
+    failed = [t for t in data["tasks"] if t["status"] == "failed"]
+
+    if not failed:
+        print("没有失败的任务", file=sys.stderr)
+        return
+
+    for task in failed:
+        task["status"] = "pending"
+        task["error"] = None
+        print(f"重置: {Path(task['file']).name}", file=sys.stderr)
+
+    task_path.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+    print(f"\n已重置 {len(failed)} 个任务为 pending", file=sys.stderr)
+
+
 def _print_stats(tasks):
     """打印任务统计"""
     total = len(tasks)
@@ -149,11 +172,17 @@ def main():
     p_query = sub.add_parser("query", help="查询任务状态")
     p_query.add_argument("task_file", help="任务 JSON 文件路径")
 
+    # retry
+    p_retry = sub.add_parser("retry", help="重置失败任务")
+    p_retry.add_argument("task_file", help="任务 JSON 文件路径")
+
     args = parser.parse_args()
     if args.command == "submit":
         cmd_submit(args)
     elif args.command == "query":
         cmd_query(args)
+    elif args.command == "retry":
+        cmd_retry(args)
 
 
 if __name__ == "__main__":
