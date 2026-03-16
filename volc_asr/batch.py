@@ -1,0 +1,158 @@
+"""批量异步 ASR 入口"""
+
+import argparse
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from volc_asr.core import (
+    load_config, prepare_audio_url, submit_task,
+    query_result, format_result,
+)
+
+
+def cmd_submit(args):
+    """提交批量任务"""
+    try:
+        app_key, access_key, resource_id = load_config()
+    except ValueError as e:
+        print(f"错误: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    fmt = "json" if args.json else "txt" if args.txt else "srt"
+    tasks = []
+
+    for filepath in args.files:
+        path = Path(filepath)
+        print(f"提交: {path.name} ...", file=sys.stderr, end=" ")
+        try:
+            audio_url = prepare_audio_url(str(path))
+            request_id = submit_task(audio_url, app_key, access_key, resource_id)
+            tasks.append({
+                "file": str(path),
+                "audio_url": audio_url,
+                "request_id": request_id,
+                "status": "pending",
+                "result": None,
+                "error": None,
+            })
+            print(f"ok ({request_id[:8]}...)", file=sys.stderr)
+        except Exception as e:
+            tasks.append({
+                "file": str(path),
+                "audio_url": None,
+                "request_id": None,
+                "status": "failed",
+                "result": None,
+                "error": str(e),
+            })
+            print(f"失败: {e}", file=sys.stderr)
+
+    task_file = f"tasks-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+    data = {
+        "created": datetime.now().isoformat(timespec="seconds"),
+        "format": fmt,
+        "tasks": tasks,
+    }
+    Path(task_file).write_text(json.dumps(data, ensure_ascii=False, indent=2))
+
+    total = len(tasks)
+    ok = sum(1 for t in tasks if t["status"] == "pending")
+    fail = total - ok
+    print(f"\n任务文件: {task_file}", file=sys.stderr)
+    print(f"已提交 {ok}/{total}" + (f" | 提交失败 {fail}" if fail else ""), file=sys.stderr)
+
+
+def cmd_query(args):
+    """查询批量任务状态"""
+    task_path = Path(args.task_file)
+    if not task_path.exists():
+        print(f"错误: 任务文件不存在 {args.task_file}", file=sys.stderr)
+        sys.exit(1)
+
+    data = json.loads(task_path.read_text())
+    fmt = data["format"]
+
+    try:
+        app_key, access_key, resource_id = load_config()
+    except ValueError as e:
+        print(f"错误: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    pending = [t for t in data["tasks"] if t["status"] == "pending"]
+    if not pending:
+        print("没有待查询的任务", file=sys.stderr)
+        _print_stats(data["tasks"])
+        return
+
+    print(f"查询 {len(pending)} 个任务...", file=sys.stderr)
+
+    for task in pending:
+        request_id = task["request_id"]
+        code, body = query_result(request_id, app_key, access_key, resource_id)
+
+        if code == "20000000":
+            task["status"] = "completed"
+            task["result"] = body
+            # 写入输出文件
+            src = Path(task["file"])
+            ext = {"srt": ".srt", "txt": ".txt", "json": ".json"}[fmt]
+            out_path = src.with_suffix(ext)
+            out_path.write_text(format_result(body, fmt), encoding="utf-8")
+            print(f"  完成: {src.name} → {out_path.name}", file=sys.stderr)
+        elif code not in ("20000001", "20000002"):
+            task["status"] = "failed"
+            task["error"] = f"[{code}] {body}"
+            print(f"  失败: {Path(task['file']).name} [{code}]", file=sys.stderr)
+        # pending 状态不变，不输出
+
+    # 更新任务文件
+    task_path.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+    _print_stats(data["tasks"])
+
+
+def _print_stats(tasks):
+    """打印任务统计"""
+    total = len(tasks)
+    completed = sum(1 for t in tasks if t["status"] == "completed")
+    pending = sum(1 for t in tasks if t["status"] == "pending")
+    failed = sum(1 for t in tasks if t["status"] == "failed")
+    parts = []
+    if completed:
+        parts.append(f"完成 {completed}")
+    if pending:
+        parts.append(f"处理中 {pending}")
+    if failed:
+        parts.append(f"失败 {failed}")
+    print(f"\n{' | '.join(parts)} / 共 {total}", file=sys.stderr)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="python3 -m volc_asr.batch",
+        description="火山引擎 ASR 批量异步处理",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    # submit
+    p_submit = sub.add_parser("submit", help="提交批量任务")
+    p_submit.add_argument("files", nargs="+", help="音频文件路径列表")
+    p_submit.add_argument("--srt", action="store_true", help="输出SRT字幕 (默认)")
+    p_submit.add_argument("--txt", action="store_true", help="输出纯文本")
+    p_submit.add_argument("--json", action="store_true", help="输出原始JSON")
+
+    # query
+    p_query = sub.add_parser("query", help="查询任务状态")
+    p_query.add_argument("task_file", help="任务 JSON 文件路径")
+
+    args = parser.parse_args()
+    if args.command == "submit":
+        cmd_submit(args)
+    elif args.command == "query":
+        cmd_query(args)
+
+
+if __name__ == "__main__":
+    main()
+
