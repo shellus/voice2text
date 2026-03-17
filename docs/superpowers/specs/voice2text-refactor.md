@@ -15,15 +15,15 @@
 ### 命令行接口
 
 ```bash
-# 处理文件（自动检测缓存）
-voice2text audio.mp3
-voice2text *.mp3 --txt
-voice2text file1.mp3 file2.mp3 -j 5
+# 处理文件（自动检测缓存，默认生成 .srt）
+voice2text audio.mp3                    # 生成 audio.srt
+voice2text *.mp3 --txt                  # 生成 .txt 文件
+voice2text file1.mp3 file2.mp3 -j 5     # 并发处理
 
 # 参数
 -j, --jobs N          并发数（默认3，读取 MAX_CONCURRENT_TASKS）
---txt/--srt/--lrc     输出格式（默认 srt）
---json                输出原始JSON
+--txt/--srt/--lrc     输出格式（默认 srt，生成对应扩展名文件）
+--json                输出原始JSON到文件
 --retry               重试失败任务
 --force               强制重新提交（忽略缓存）
 --poll N              轮询间隔秒数（默认3）
