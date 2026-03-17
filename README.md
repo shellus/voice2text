@@ -1,5 +1,8 @@
 # voice2text
 
+[![PyPI version](https://badge.fury.io/py/shellus-voice2text.svg)](https://pypi.org/project/shellus-voice2text/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 火山引擎语音识别 CLI 工具，支持智能缓存和并发处理。
 
 ## 安装
@@ -66,3 +69,11 @@ voice2text init
 
 - [大模型录音文件识别 API](https://www.volcengine.com/docs/6561/1354868)
 - [火山引擎控制台](https://console.volcengine.com/speech/service/8)
+
+## 许可证
+
+MIT License
+
+## 贡献
+
+欢迎提交 Issue 和 Pull Request！
