@@ -13,7 +13,7 @@ from volc_asr.core import load_config, CONFIG_FILE, prepare_audio_url, submit_ta
 
 
 def process_file(filepath, config, fmt, force=False):
-    """处理单个文件：检查缓存 → 提交 → 轮询 → 保存结果"""
+    """处理单个文件：检查缓存 → 提交 → 轮询 → 保存结果 → 立即写入文件"""
     path = Path(filepath)
     file_hash = compute_file_hash(filepath)
     app_key = config["app_key"]
@@ -28,6 +28,10 @@ def process_file(filepath, config, fmt, force=False):
             result = get_result(request_id)
             if result:
                 print(f"[缓存] {path.name}", file=sys.stderr)
+                # 立即写入文件
+                ext = {"srt": ".srt", "txt": ".txt", "json": ".json", "lrc": ".lrc"}[fmt]
+                out_path = path.with_suffix(ext)
+                out_path.write_text(format_result(result, fmt), encoding="utf-8")
                 return {"file": str(path), "status": "completed", "result": result, "from_cache": True}
 
         # 检查 pending 任务，继续轮询
@@ -77,6 +81,10 @@ def process_file(filepath, config, fmt, force=False):
                 "status": "completed",
             })
             print(f"[完成] {path.name}", file=sys.stderr)
+            # 立即写入文件
+            ext = {"srt": ".srt", "txt": ".txt", "json": ".json", "lrc": ".lrc"}[fmt]
+            out_path = path.with_suffix(ext)
+            out_path.write_text(format_result(body, fmt), encoding="utf-8")
             return {"file": str(path), "status": "completed", "result": body, "from_cache": False}
         elif code in ("20000001", "20000002"):
             continue
@@ -163,14 +171,6 @@ def main():
         results = []
         for future in as_completed(futures):
             results.append(future.result())
-
-    # 生成输出文件
-    for r in results:
-        if r["status"] == "completed":
-            path = Path(r["file"])
-            ext = {"srt": ".srt", "txt": ".txt", "json": ".json", "lrc": ".lrc"}[fmt]
-            out_path = path.with_suffix(ext)
-            out_path.write_text(format_result(r["result"], fmt), encoding="utf-8")
 
     # 统计
     total = len(results)
