@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=45", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shellus-voice2text"
+version = "1.0.0"
+description = "火山引擎语音识别 CLI 工具"
+readme = "README.md"
+requires-python = ">=3.7"
+dependencies = [
+    "requests",
+    "python-dotenv",
+    "boto3",
+]
+
+[project.scripts]
+voice2text = "volc_asr.cli:main"
