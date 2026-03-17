@@ -8,19 +8,12 @@ TASKS_FILE = CACHE_DIR / "tasks.json"
 RESULTS_DIR = CACHE_DIR / "results"
 
 def compute_file_hash(filepath):
-    """计算文件唯一标识: sha256(绝对路径 + 文件内容hash)"""
-    path = Path(filepath).resolve()
-
-    # 计算文件内容hash
+    """计算文件内容 hash"""
     h = hashlib.sha256()
-    with open(path, "rb") as f:
+    with open(filepath, "rb") as f:
         for chunk in iter(lambda: f.read(8192), b""):
             h.update(chunk)
-    content_hash = h.hexdigest()
-
-    # 组合路径和内容hash
-    combined = f"{path}:{content_hash}"
-    return hashlib.sha256(combined.encode()).hexdigest()
+    return h.hexdigest()
 
 def _ensure_cache_dir():
     """确保缓存目录存在"""
