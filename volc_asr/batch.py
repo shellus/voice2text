@@ -2,8 +2,11 @@
 
 import argparse
 import json
+import os
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
@@ -13,42 +16,78 @@ from volc_asr.core import (
 )
 
 
+def process_single_file(filepath, app_key, access_key, resource_id, lock):
+    """处理单个文件:上传→提交→轮询→完成"""
+    path = Path(filepath)
+    task = {
+        "file": str(path),
+        "audio_url": None,
+        "request_id": None,
+        "status": "failed",
+        "result": None,
+        "error": None,
+    }
+
+    try:
+        with lock:
+            print(f"提交: {path.name} ...", file=sys.stderr, end=" ", flush=True)
+
+        audio_url = prepare_audio_url(str(path))
+        request_id = submit_task(audio_url, app_key, access_key, resource_id)
+
+        task["audio_url"] = audio_url
+        task["request_id"] = request_id
+        task["status"] = "pending"
+
+        with lock:
+            print(f"ok ({request_id[:8]}...), 轮询中...", file=sys.stderr, flush=True)
+
+        # 轮询直到完成
+        while True:
+            time.sleep(3)
+            code, body = query_result(request_id, app_key, access_key, resource_id)
+
+            if code == "20000000":
+                task["status"] = "completed"
+                task["result"] = body
+                with lock:
+                    print(f"  完成: {path.name}", file=sys.stderr, flush=True)
+                break
+            elif code not in ("20000001", "20000002"):
+                task["status"] = "failed"
+                task["error"] = f"[{code}] {body}"
+                with lock:
+                    print(f"  失败: {path.name} [{code}]", file=sys.stderr, flush=True)
+                break
+
+    except Exception as e:
+        task["error"] = str(e)
+        with lock:
+            print(f"失败: {e}", file=sys.stderr, flush=True)
+
+    return task
+
+
 def cmd_submit(args):
-    """提交批量任务"""
+    """提交批量任务(并发控制)"""
     try:
         app_key, access_key, resource_id = load_config()
     except ValueError as e:
         print(f"错误: {e}", file=sys.stderr)
         sys.exit(1)
 
+    max_workers = int(os.getenv("MAX_CONCURRENT_TASKS", "3"))
     fmt = "json" if args.json else "txt" if args.txt else "lrc" if args.lrc else "srt"
-    tasks = []
+    lock = threading.Lock()
 
-    for filepath in args.files:
-        path = Path(filepath)
-        print(f"提交: {path.name} ...", file=sys.stderr, end=" ")
-        try:
-            audio_url = prepare_audio_url(str(path))
-            request_id = submit_task(audio_url, app_key, access_key, resource_id)
-            tasks.append({
-                "file": str(path),
-                "audio_url": audio_url,
-                "request_id": request_id,
-                "status": "pending",
-                "result": None,
-                "error": None,
-            })
-            print(f"ok ({request_id[:8]}...)", file=sys.stderr)
-        except Exception as e:
-            tasks.append({
-                "file": str(path),
-                "audio_url": None,
-                "request_id": None,
-                "status": "failed",
-                "result": None,
-                "error": str(e),
-            })
-            print(f"失败: {e}", file=sys.stderr)
+    print(f"并发数: {max_workers}", file=sys.stderr)
+
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = {
+            executor.submit(process_single_file, f, app_key, access_key, resource_id, lock): f
+            for f in args.files
+        }
+        tasks = [future.result() for future in as_completed(futures)]
 
     task_file = f"tasks-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
     data = {
@@ -59,10 +98,10 @@ def cmd_submit(args):
     Path(task_file).write_text(json.dumps(data, ensure_ascii=False, indent=2))
 
     total = len(tasks)
-    ok = sum(1 for t in tasks if t["status"] == "pending")
-    fail = total - ok
+    ok = sum(1 for t in tasks if t["status"] == "completed")
+    fail = sum(1 for t in tasks if t["status"] == "failed")
     print(f"\n任务文件: {task_file}", file=sys.stderr)
-    print(f"已提交 {ok}/{total}" + (f" | 提交失败 {fail}" if fail else ""), file=sys.stderr)
+    print(f"完成 {ok}/{total}" + (f" | 失败 {fail}" if fail else ""), file=sys.stderr)
 
 
 def cmd_query(args):
