@@ -39,25 +39,28 @@ voice2text *.mp3 --max-workers 5
 
 ## 配置
 
-创建 `.env` 文件：
+首次使用运行交互式初始化：
 
 ```bash
-# 火山引擎配置（必填）
-VOLC_APP_KEY=your_app_key
-VOLC_ACCESS_KEY=your_access_key
-VOLC_RESOURCE_ID=volc.seedasr.auc
-
-# 对象存储配置（本地文件必填）
-S3_ENDPOINT=https://tos-cn-guangzhou.volces.com
-S3_BUCKET=your_bucket
-S3_ACCESS_KEY=your_s3_key
-S3_SECRET_KEY=your_s3_secret
-
-# 并发控制（可选）
-MAX_CONCURRENT_TASKS=3
+voice2text init
 ```
 
-环境变量 `VOLC_ASR_ENV_FILE` 可指定配置文件路径。
+配置保存在 `~/.voice2text/config.json`，包含：
+
+```json
+{
+  "app_key": "your_app_key",
+  "access_key": "your_access_key",
+  "resource_id": "volc.seedasr.auc",
+  "s3_endpoint": "https://tos-cn-guangzhou.volces.com",
+  "s3_bucket": "your_bucket",
+  "s3_access_key": "your_s3_key",
+  "s3_secret_key": "your_s3_secret",
+  "max_concurrent_tasks": "3"
+}
+```
+
+环境变量可覆盖配置文件：`VOLC_APP_KEY`, `VOLC_ACCESS_KEY`, `VOLC_RESOURCE_ID`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `MAX_CONCURRENT_TASKS`。
 
 ## API 文档
 

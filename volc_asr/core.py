@@ -7,26 +7,44 @@ from pathlib import Path
 
 import boto3
 import requests
-from dotenv import load_dotenv
+
+from volc_asr.cache import CACHE_DIR
 
 SUBMIT_URL = "https://openspeech.bytedance.com/api/v3/auc/bigmodel/submit"
 QUERY_URL = "https://openspeech.bytedance.com/api/v3/auc/bigmodel/query"
+CONFIG_FILE = CACHE_DIR / "config.json"
 
 
 def load_config():
-    """加载配置，支持 VOLC_ASR_ENV_FILE 环境变量"""
-    env_file = os.getenv("VOLC_ASR_ENV_FILE")
-    if env_file:
-        load_dotenv(env_file)
-    else:
-        load_dotenv()
+    """加载配置：读取 ~/.voice2text/config.json，环境变量覆盖"""
+    config = {}
+    if CONFIG_FILE.exists():
+        config = json.loads(CONFIG_FILE.read_text())
 
-    app_key = os.getenv("VOLC_APP_KEY")
-    access_key = os.getenv("VOLC_ACCESS_KEY")
-    resource_id = os.getenv("VOLC_RESOURCE_ID", "volc.seedasr.auc")
-    if not app_key or not access_key:
-        raise ValueError("请设置 VOLC_APP_KEY 和 VOLC_ACCESS_KEY")
-    return app_key, access_key, resource_id
+    # 环境变量覆盖（config key → 环境变量名）
+    env_map = {
+        "app_key": "VOLC_APP_KEY",
+        "access_key": "VOLC_ACCESS_KEY",
+        "resource_id": "VOLC_RESOURCE_ID",
+        "s3_endpoint": "S3_ENDPOINT",
+        "s3_bucket": "S3_BUCKET",
+        "s3_access_key": "S3_ACCESS_KEY",
+        "s3_secret_key": "S3_SECRET_KEY",
+        "max_concurrent_tasks": "MAX_CONCURRENT_TASKS",
+    }
+    for key, env_key in env_map.items():
+        env_val = os.getenv(env_key)
+        if env_val:
+            config[key] = env_val
+
+    # 默认值
+    config.setdefault("resource_id", "volc.seedasr.auc")
+    config.setdefault("max_concurrent_tasks", "3")
+
+    if not config.get("app_key") or not config.get("access_key"):
+        raise ValueError("请运行 voice2text init 初始化配置，或设置 VOLC_APP_KEY 和 VOLC_ACCESS_KEY 环境变量")
+
+    return config
 
 
 def make_headers(app_key, access_key, resource_id, request_id):
@@ -47,7 +65,7 @@ def guess_format(url):
     return "mp3"
 
 
-def prepare_audio_url(audio_input):
+def prepare_audio_url(audio_input, config):
     """处理音频输入，返回公网 URL。本地文件不存在或缺少配置时抛异常。"""
     if audio_input.startswith(("http://", "https://")):
         return audio_input
@@ -56,12 +74,12 @@ def prepare_audio_url(audio_input):
     if not path.exists():
         raise FileNotFoundError(f"文件不存在: {audio_input}")
 
-    endpoint = os.getenv("S3_ENDPOINT")
-    bucket = os.getenv("S3_BUCKET")
-    access_key = os.getenv("S3_ACCESS_KEY")
-    secret_key = os.getenv("S3_SECRET_KEY")
+    endpoint = config.get("s3_endpoint")
+    bucket = config.get("s3_bucket")
+    access_key = config.get("s3_access_key")
+    secret_key = config.get("s3_secret_key")
     if not all([endpoint, bucket, access_key, secret_key]):
-        raise ValueError("本地文件需配置 S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY")
+        raise ValueError("本地文件需配置 s3_endpoint, s3_bucket, s3_access_key, s3_secret_key")
 
     s3 = boto3.client(
         "s3",
