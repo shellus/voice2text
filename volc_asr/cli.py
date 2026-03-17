@@ -25,28 +25,33 @@ def process_file(filepath, app_key, access_key, resource_id, fmt):
             print(f"[缓存] {path.name}", file=sys.stderr)
             return {"file": str(path), "status": "completed", "result": result, "from_cache": True}
 
-    # 准备音频URL
-    try:
-        audio_url = prepare_audio_url(str(path))
-    except Exception as e:
-        print(f"[失败] {path.name}: {e}", file=sys.stderr)
-        return {"file": str(path), "status": "failed", "error": str(e)}
+    # 检查 pending 任务，继续轮询
+    if task and task.get("status") == "pending" and task.get("request_id"):
+        request_id = task["request_id"]
+        print(f"[继续] {path.name} ({request_id[:8]}...)", file=sys.stderr)
+    else:
+        # 准备音频URL
+        try:
+            audio_url = prepare_audio_url(str(path))
+        except Exception as e:
+            print(f"[失败] {path.name}: {e}", file=sys.stderr)
+            return {"file": str(path), "status": "failed", "error": str(e)}
 
-    # 提交任务
-    try:
-        request_id = submit_task(audio_url, app_key, access_key, resource_id)
-    except Exception as e:
-        print(f"[失败] {path.name}: {e}", file=sys.stderr)
-        return {"file": str(path), "status": "failed", "error": str(e)}
+        # 提交任务
+        try:
+            request_id = submit_task(audio_url, app_key, access_key, resource_id)
+        except Exception as e:
+            print(f"[失败] {path.name}: {e}", file=sys.stderr)
+            return {"file": str(path), "status": "failed", "error": str(e)}
 
-    # 保存任务状态
-    save_task(file_hash, {
-        "file": str(path),
-        "request_id": request_id,
-        "status": "pending",
-    })
+        # 保存任务状态
+        save_task(file_hash, {
+            "file": str(path),
+            "request_id": request_id,
+            "status": "pending",
+        })
 
-    print(f"[提交] {path.name} ({request_id[:8]}...)", file=sys.stderr)
+        print(f"[提交] {path.name} ({request_id[:8]}...)", file=sys.stderr)
 
     # 轮询结果
     while True:
