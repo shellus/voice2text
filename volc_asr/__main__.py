@@ -1,3 +1,4 @@
-from volc_asr.batch import main
+from volc_asr.cli import main
 
-main()
+if __name__ == "__main__":
+    main()
