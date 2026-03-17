@@ -14,13 +14,18 @@ QUERY_URL = "https://openspeech.bytedance.com/api/v3/auc/bigmodel/query"
 
 
 def load_config():
-    """加载 .env 并返回 (app_key, access_key, resource_id)，缺失时抛 ValueError"""
-    load_dotenv()
+    """加载配置，支持 VOLC_ASR_ENV_FILE 环境变量"""
+    env_file = os.getenv("VOLC_ASR_ENV_FILE")
+    if env_file:
+        load_dotenv(env_file)
+    else:
+        load_dotenv()
+
     app_key = os.getenv("VOLC_APP_KEY")
     access_key = os.getenv("VOLC_ACCESS_KEY")
     resource_id = os.getenv("VOLC_RESOURCE_ID", "volc.seedasr.auc")
     if not app_key or not access_key:
-        raise ValueError("请在 .env 中设置 VOLC_APP_KEY 和 VOLC_ACCESS_KEY")
+        raise ValueError("请设置 VOLC_APP_KEY 和 VOLC_ACCESS_KEY")
     return app_key, access_key, resource_id
 
 
